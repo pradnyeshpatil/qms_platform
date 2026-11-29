@@ -299,3 +299,49 @@ def test_cross_tenant_access_is_404(tenant_a, tenant_b, report):
     # A's URL with B's session is not a membership
     assert b.get(u("eight-d-reports", report["id"])).status_code == 404
     assert b.get(tenant_url("company-b", "eight-d-reports")).json()["count"] == 0
+
+
+# --- PDF export (3.4) --------------------------------------------------------------------------
+
+def _approved(tenant_a, admin, report):
+    rid = report["id"]
+    fill_all(admin, rid)
+    admin.post(u("eight-d-reports", rid, "request-approval"), {"approver": str(tenant_a[0].id)}, format="json")
+    r = admin.post(u("eight-d-reports", rid, "decide"), {"decision": "approved", "signed_name": "Ann Admin"}, format="json")
+    assert r.status_code == 200
+    return rid
+
+
+def test_pdf_requires_a_snapshot(admin, report):
+    r = admin.get(u("eight-d-reports", report["id"], "pdf"))
+    assert r.status_code == 400  # drafts have no approved revision to render
+
+
+def test_pdf_renders_latest_and_specific_revision_and_is_audited(tenant_a, admin, report):
+    rid = _approved(tenant_a, admin, report)
+    r = admin.get(u("eight-d-reports", rid, "pdf"))
+    assert r.status_code == 200 and r["Content-Type"] == "application/pdf" and r.content.startswith(b"%PDF")
+    assert "attachment" in r["Content-Disposition"] and report["number"] in r["Content-Disposition"]
+    rev = admin.get(u("eight-d-reports", rid, "revisions")).json()[0]["id"]
+    r2 = admin.get(u("eight-d-reports", rid, f"revisions/{rev}/pdf"))
+    assert r2.status_code == 200 and r2.content.startswith(b"%PDF")
+    assert ActivityLog.objects.filter(company=tenant_a[0].company, action="eight_d_reports.exported").count() == 2
+
+
+def test_pdf_escapes_hostile_markup(tenant_a, admin, report):
+    from apps.eight_d_reports.pdf import render_revision_pdf
+
+    rid = _approved(tenant_a, admin, report)
+    rev = ReportRevision.objects.get(report_id=rid)
+    rev.snapshot["d4"]["root_cause"] = "<b>unclosed & <script>"  # hostile content must not break layout
+    assert render_revision_pdf(rev).startswith(b"%PDF")
+
+
+def test_pdf_permission_and_isolation(tenant_a, tenant_b, admin, report):
+    rid = _approved(tenant_a, admin, report)
+    rev = admin.get(u("eight-d-reports", rid, "revisions")).json()[0]["id"]
+    viewer = add_member(tenant_a[0].company, "viewer")
+    assert client_for(viewer).get(u("eight-d-reports", rid, "pdf")).status_code == 403
+    other = client_for(tenant_b[0])
+    assert other.get(tenant_url("company-b", "eight-d-reports", rid, "pdf")).status_code == 404
+    assert other.get(tenant_url("company-b", "eight-d-reports", rid, f"revisions/{rev}/pdf")).status_code == 404

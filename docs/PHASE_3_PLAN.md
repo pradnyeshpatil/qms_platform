@@ -9,7 +9,7 @@ Source: `PROJECT_SPEC.md` §9, §11, §13, §20, §26. Backend first, then front
 | 3.1 `eight_d_reports` backend | Report + numbering, D0-D8 structured sections, section tracking/ownership, status workflow, approval, snapshots/revisions/locking, optimistic locking, closure check, audit, comments/attachments targets | Backend done |
 | 3.2 `tasks` backend | Task model, assign/complete/status, scope rules, links to complaint / 8D report / section, action rows -> tasks, closure check | Backend done |
 | 3.3 Frontend | 8D list/detail/editor (one tab per section), approval and revision UI, task list and complaint/8D task panels | Done (verified end to end in a headless browser) |
-| 3.4 PDF export | Render from a `ReportRevision` snapshot, standard template, `eight_d_reports.export` | Next (library choice pending) |
+| 3.4 PDF export | Render from a `ReportRevision` snapshot, standard template, `eight_d_reports.export` | Done (ReportLab; see below) |
 
 ## Decisions made (defaults, override if you disagree)
 
@@ -34,6 +34,15 @@ Source: `PROJECT_SPEC.md` §9, §11, §13, §20, §26. Backend first, then front
 * **Tasks:** fixed statuses (todo, in_progress, blocked, done, cancelled) and priorities for now; configurable statuses are a
   later extension. Action rows (D3/D5/D6/D7) can create a linked task; completing the task stamps the row's completion date.
 * **Custom fields (Phase 4):** snapshots reserve a `custom_data` key per section so the format does not change later.
+
+## PDF export (3.4)
+
+ReportLab, chosen over WeasyPrint because it is pure Python (no pango/cairo in the `python:3.12-slim` image). `apps/eight_d_reports/pdf.py`
+renders only from a `ReportRevision.snapshot`, so a PDF always matches the approved/submitted document. Endpoints (permission
+`eight_d_reports.export`, each download audited as `eight_d_reports.exported`): `GET eight-d-reports/{id}/pdf/` (latest revision; 400
+while no snapshot exists) and `GET eight-d-reports/{id}/revisions/{rev}/pdf/`. Custom fields print when flagged `show_in_pdf`, using the
+definitions stored in the snapshot. Only the `standard` template exists; OEM templates stay out of scope. Not yet checked by eye in a
+PDF viewer (poppler was unavailable); the layout is covered by render tests only.
 
 ## Added during Phase 3: custom fields for 8D reports
 

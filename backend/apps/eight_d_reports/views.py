@@ -1,4 +1,4 @@
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import status as http, viewsets
 from rest_framework.decorators import action
@@ -11,7 +11,10 @@ from apps.rbac.authorization import can, scope_queryset
 from apps.rbac.permissions import HasCompanyPermission, resolve_permission
 from apps.tasks.serializers import TaskSerializer
 
+from apps.audit import services as audit
+
 from . import services
+from .pdf import render_revision_pdf
 from .models import ROW_MODELS, SINGLETONS, EightDReport, EightDSection
 from .serializers import (
     ROW_SERIALIZERS, SINGLETON_SERIALIZERS, DecisionSerializer, ReopenSerializer, ReportDetailSerializer,
@@ -41,6 +44,7 @@ class EightDReportViewSet(TenantViewMixin, viewsets.ModelViewSet):
         "request_approval": "eight_d_reports.update", "decide": "eight_d_reports.approve",
         "submit": "eight_d_reports.update", "close": "eight_d_reports.update", "reopen": "eight_d_reports.reopen",
         "revisions": "eight_d_reports.view", "revision": "eight_d_reports.view",
+        "revision_pdf": "eight_d_reports.export", "pdf": "eight_d_reports.export",
     }
     filterset_fields = ["status", "complaint", "team_leader", "approver", "department", "plant"]
     search_fields = ["number", "title", "complaint__number", "complaint__title", "complaint__customer__name"]
@@ -206,6 +210,34 @@ class EightDReportViewSet(TenantViewMixin, viewsets.ModelViewSet):
         if rev is None:
             raise Http404
         return Response(RevisionDetailSerializer(rev).data)
+
+    def _pdf_response(self, report, rev):
+        data = render_revision_pdf(rev)
+        audit.log(company=self.request.company, user=self.request.user, action="eight_d_reports.exported", target=report,
+                  changes={"revision": rev.revision, "kind": rev.kind, "format": "pdf"})
+        resp = HttpResponse(data, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{report.number}-rev{rev.revision}-{rev.kind}.pdf"'
+        return resp
+
+    @extend_schema(responses={(200, "application/pdf"): bytes})
+    @action(detail=True, methods=["get"], url_path=r"revisions/(?P<revision_id>[0-9a-f-]{36})/pdf")
+    def revision_pdf(self, request, revision_id=None, pk=None, **kwargs):
+        """PDF of one immutable revision snapshot."""
+        report = self.get_object()
+        rev = report.revisions.filter(pk=revision_id).first()
+        if rev is None:
+            raise Http404
+        return self._pdf_response(report, rev)
+
+    @extend_schema(responses={(200, "application/pdf"): bytes})
+    @action(detail=True, methods=["get"])
+    def pdf(self, request, pk=None, **kwargs):
+        """PDF of the latest snapshot. Drafts have none: a PDF is only produced from an approved or submitted revision."""
+        report = self.get_object()
+        rev = report.revisions.order_by("-revision", "-created_at").first()
+        if rev is None:
+            raise ValidationError({"detail": "No approved revision yet. The PDF is produced from the approved snapshot."})
+        return self._pdf_response(report, rev)
 
 
 def make_row_viewset(key: str):
