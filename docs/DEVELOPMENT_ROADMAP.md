@@ -7,7 +7,7 @@ Status of `PROJECT_SPEC.md` §26. Each phase ends with green tests, updated docs
 | 0 Architecture & planning | **Done** — `docs/*` (written retrospectively alongside Phase 1) |
 | 1 Foundation | **Done** — see below |
 | 2 Core complaints | **Done** (backend + frontend in the new design, unified Phase 1 pages, unit tests) |
-| 3 8D reporting | **In progress** — backend and frontend done (156 backend + 39 frontend tests green); PDF export next. See `PHASE_3_PLAN.md` |
+| 3 8D reporting | **In progress** — backend, frontend and PDF export done (173 backend + 39 frontend tests green). See `PHASE_3_PLAN.md` |
 | 4 Advanced (custom fields [8D reports done early, see Phase 3], Celery reminders, notifications, audit UI, share links) | Not started |
 | 5 Platform administration | Not started |
 | 6 Production readiness | Not started |

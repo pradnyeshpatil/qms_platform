@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { History } from 'lucide-react'
+import { Download, History } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/kit/button'
 import { Card } from '@/components/kit/card'
@@ -7,6 +7,7 @@ import { EmptyPanel, ErrorPanel, ListSkeleton } from '@/components/kit/feedback'
 import { Modal } from '@/components/kit/overlay'
 import { Chip } from '@/components/kit/pills'
 import { api, tenantPath } from '@/lib/api'
+import { useCan } from '@/features/auth/auth'
 import { dateTime } from '@/lib/format'
 import { useSlug } from '@/layout/AppLayout'
 import type { EightDDetail, Revision } from './types'
@@ -26,6 +27,7 @@ function SnapshotModal({ report, rev, onClose }: { report: EightDDetail; rev: Re
 export function RevisionsPanel({ report }: { report: EightDDetail }) {
   const slug = useSlug()
   const q = useQuery({ queryKey: [slug, 'eight-d', report.id, 'revisions', report.status, report.revision], queryFn: () => api<Revision[]>(tenantPath(slug, `eight-d-reports/${report.id}/revisions/`)) })
+  const can = useCan()
   const [open, setOpen] = useState<Revision | null>(null)
   return (
     <Card className="p-5">
@@ -36,7 +38,14 @@ export function RevisionsPanel({ report }: { report: EightDDetail }) {
           {q.data.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 py-3">
               <div className="flex items-center gap-2"><span className="font-semibold text-slate-900">Revision {r.revision}</span><Chip tone={r.kind === 'approved' ? 'emerald' : 'indigo'}>{r.kind}</Chip><span className="text-sm text-slate-500">{dateTime(r.created_at)}</span></div>
-              <Button size="sm" variant="secondary" onClick={() => setOpen(r)}>View</Button>
+              <div className="flex items-center gap-2">
+                {can('eight_d_reports.export') && (
+                  <a href={tenantPath(slug, `eight-d-reports/${report.id}/revisions/${r.id}/pdf/`)} download className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60">
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </a>
+                )}
+                <Button size="sm" variant="secondary" onClick={() => setOpen(r)}>View</Button>
+              </div>
             </li>
           ))}
         </ul>
