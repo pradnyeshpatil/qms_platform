@@ -3,6 +3,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
+from apps.notifications.services import notify
 from apps.core.services import next_sequence_value
 from apps.core.utils import company_now, company_today
 from apps.rbac.authorization import can
@@ -120,6 +121,7 @@ def create_complaint(*, company, user, data, membership=None) -> Complaint:
     complaint.save()
     audit.log(company=company, user=user, action="complaint.created", target=complaint,
               changes={"status": {"to": complaint.status.name}, "severity": {"to": complaint.severity}})
+    _notify_assigned(complaint, [complaint.owner], user)
     return complaint
 
 
@@ -191,6 +193,11 @@ def _set_owner(complaint: Complaint, owner, *, user, membership) -> dict:
     return changes
 
 
+def _notify_assigned(complaint, recipients, user) -> None:
+    notify(company=complaint.company, recipients=recipients, type="complaint_assigned", actor=user, target=complaint,
+           title=f"Complaint assigned to you: {complaint.number}", body=complaint.title)
+
+
 @transaction.atomic
 def assign_complaint(complaint: Complaint, *, owner=UNSET, assignees=UNSET, user=None, membership=None) -> Complaint:
     """Set the primary owner and/or the additional assignee list in one audited step."""
@@ -216,6 +223,10 @@ def assign_complaint(complaint: Complaint, *, owner=UNSET, assignees=UNSET, user
     if changes:
         complaint.save()
         audit.log(company=complaint.company, user=user, action="complaint.assigned", target=complaint, changes=changes)
+        newly = [complaint.owner] if "owner" in changes else []
+        if assignees is not UNSET:
+            newly += added
+        _notify_assigned(complaint, newly, user)
     return complaint
 
 

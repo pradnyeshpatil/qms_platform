@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  Building2, ChevronsUpDown, ClipboardList, FileText, ListTodo, KeyRound, LayoutDashboard, LogOut, Menu as MenuIcon, ScrollText,
+  BellRing, Building2, ChevronsUpDown, ClipboardList, FileText, ListTodo, KeyRound, LayoutDashboard, LogOut, Menu as MenuIcon, ScrollText,
   ShieldCheck, SlidersHorizontal, UserCog, Users, X,
 } from 'lucide-react'
 import * as React from 'react'
@@ -14,6 +14,8 @@ import { PageTransition } from '@/components/kit/motion'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useCan, useMe } from '@/features/auth/auth'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { EmailVerifyBanner } from '@/features/share/EmailVerifyBanner'
 
 export function useSlug() {
   return useParams().slug as string
@@ -105,6 +107,7 @@ export function AppLayout() {
       items: [
         { to: 'settings/complaints', label: 'Complaint settings', icon: SlidersHorizontal, show: can('settings.manage') },
         { to: 'settings/custom-fields', label: 'Custom fields', icon: SlidersHorizontal, show: can('custom_fields.manage') },
+        { to: 'settings/reminders', label: 'Reminder rules', icon: BellRing, show: can('notifications.configure') },
         { to: 'audit', label: 'Audit log', icon: ScrollText, show: can('audit.view') },
       ],
     },
@@ -119,7 +122,7 @@ export function AppLayout() {
 
   const sidebar = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
-      <div className="px-5 pb-4 pt-5"><Logo /></div>
+      <div className="flex items-center justify-between px-5 pb-4 pt-5"><Logo /><NotificationBell /></div>
       <div className="mx-3 mb-3 rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50/60 p-3 ring-1 ring-slate-200/70">
         <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Workspace</p>
         <p className="truncate text-sm font-semibold text-slate-900">{membership.company.name}</p>
@@ -155,7 +158,8 @@ export function AppLayout() {
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/70 bg-white/85 px-4 backdrop-blur-xl lg:hidden">
           <Logo />
-          <Dialog.Trigger asChild><Button variant="ghost" size="icon" aria-label="Open menu"><MenuIcon className="h-5 w-5" /></Button></Dialog.Trigger>
+          <div className="flex items-center gap-1"><NotificationBell />
+          <Dialog.Trigger asChild><Button variant="ghost" size="icon" aria-label="Open menu"><MenuIcon className="h-5 w-5" /></Button></Dialog.Trigger></div>
         </div>
         <AnimatePresence>
           {mobileOpen && (
@@ -176,6 +180,7 @@ export function AppLayout() {
 
       <main className="min-w-0 flex-1 px-4 pb-16 pt-20 sm:px-6 lg:px-10 lg:pt-10">
         <div className="mx-auto max-w-[1280px]">
+          <EmailVerifyBanner />
           <PageTransition key={pathname}><Outlet /></PageTransition>
         </div>
       </main>

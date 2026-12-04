@@ -6,7 +6,10 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
+from apps.core.targets import get_spec
+from apps.notifications.services import notify
 from apps.rbac.authorization import can
+from apps.tenants.models import Membership
 
 from .models import Comment, CommentEdit
 
@@ -15,8 +18,22 @@ def _preview(text: str) -> str:
     return text if len(text) <= 120 else text[:117] + "..."
 
 
+def _mentioned(company, target, target_type, ids) -> list[Membership]:
+    """Memberships named in `mentions`. Unknown ids are an error; people who cannot see the record are dropped."""
+    ids = {str(i) for i in ids}
+    if not ids:
+        return []
+    found = list(Membership.objects.filter(company=company, pk__in=ids, status=Membership.Status.ACTIVE)
+                 .select_related("user", "role"))
+    if len(found) != len(ids):
+        raise ValidationError({"mentions": "One or more mentioned people are not active members of this company."})
+    permission = get_spec(target_type).view_permission
+    return [m for m in found if can(m, permission, target)]
+
+
 @transaction.atomic
-def create_comment(*, company, membership, target, target_type, body, visibility) -> Comment:
+def create_comment(*, company, membership, target, target_type, body, visibility, mentions=()) -> Comment:
+    mentioned = _mentioned(company, target, target_type, mentions)
     if visibility == Comment.Visibility.CUSTOMER_VISIBLE and not can(membership, "comments.create_customer_visible"):
         raise PermissionDenied("You do not have permission to write customer-visible comments.")
     comment = Comment.objects.create(
@@ -25,7 +42,11 @@ def create_comment(*, company, membership, target, target_type, body, visibility
     )
     audit.log(company=company, user=membership.user, action="comment.created", target=target,
               target_type=target_type,
-              changes={"comment_id": str(comment.id), "visibility": visibility, "preview": _preview(body)})
+              changes={"comment_id": str(comment.id), "visibility": visibility, "preview": _preview(body),
+                       **({"mentions": [m.display_name for m in mentioned]} if mentioned else {})})
+    notify(company=company, recipients=mentioned, type="mentioned", actor=membership.user, target=target,
+           target_type=target_type, title=f"{membership.display_name} mentioned you",
+           body=_preview(body))
     return comment
 
 

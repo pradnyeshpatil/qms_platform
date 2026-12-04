@@ -6,7 +6,7 @@ import { Avatar } from '@/components/kit/avatar'
 import { Button } from '@/components/kit/button'
 import { Card } from '@/components/kit/card'
 import { EmptyPanel, ErrorPanel, ListSkeleton, Notice } from '@/components/kit/feedback'
-import { TextArea } from '@/components/kit/inputs'
+import { SelectInput, TextArea } from '@/components/kit/inputs'
 import { Reveal } from '@/components/kit/motion'
 import { ConfirmDialog, Modal } from '@/components/kit/overlay'
 import { Chip } from '@/components/kit/pills'
@@ -16,7 +16,8 @@ import { dateTime, timeAgo } from '@/lib/format'
 import type { Comment, CommentEdit, CommentVisibility, Page } from '@/lib/types'
 import { useCan } from '@/features/auth/auth'
 import { useSlug } from '@/layout/AppLayout'
-import { targetQuery, useMembership } from './api'
+import { targetQuery, useEmployeeOptions, useMembership } from './api'
+import { employeeName } from '@/features/eight-d/fields'
 
 function History({ comment, open, onOpenChange }: { comment: Comment; open: boolean; onOpenChange: (o: boolean) => void }) {
   const slug = useSlug()
@@ -95,11 +96,13 @@ export function CommentsPanel({ complaintId, targetType = 'complaint' }: { compl
   const { membership } = useMembership()
   const [body, setBody] = useState('')
   const [visibility, setVisibility] = useState<CommentVisibility>('internal')
+  const [mentions, setMentions] = useState<Record<string, string>>({}) // membership id -> name, kept only while @Name is still in the text
+  const people = useEmployeeOptions(can('users.view'))
   const key = [slug, 'comments', complaintId]
   const q = useQuery({ queryKey: key, queryFn: () => api<Page<Comment>>(tenantPath(slug, `comments/${targetQuery(complaintId, { page_size: 100, ordering: '-created_at' }, targetType)}`)) })
   const post = useMutation({
-    mutationFn: () => api(tenantPath(slug, 'comments/'), { method: 'POST', body: { target_type: targetType, target_id: complaintId, body, visibility } }),
-    onSuccess: () => { setBody(''); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: [slug, 'activity', complaintId] }); qc.invalidateQueries({ queryKey: [slug, 'counts', complaintId] }) },
+    mutationFn: () => api(tenantPath(slug, 'comments/'), { method: 'POST', body: { target_type: targetType, target_id: complaintId, body, visibility, mentions: Object.entries(mentions).filter(([, n]) => body.includes(`@${n}`)).map(([id]) => id) } }),
+    onSuccess: () => { setBody(''); setMentions({}); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: [slug, 'activity', complaintId] }); qc.invalidateQueries({ queryKey: [slug, 'counts', complaintId] }) },
   })
   const canWrite = can('comments.create')
   const canCustomer = can('comments.create_customer_visible')
@@ -113,6 +116,11 @@ export function CommentsPanel({ complaintId, targetType = 'complaint' }: { compl
             aria-label="Write a comment" placeholder="Write a comment… (Ctrl/⌘ + Enter to send)" value={body} onChange={(e) => setBody(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit() } }} className="min-h-24 border-0 bg-slate-50/60 ring-0 focus:bg-white"
           />
+          {people.data && people.data.length > 1 && (
+            <div className="mt-3 max-w-xs"><SelectInput aria-label="Mention a colleague" value="" onChange={(e) => { const p = people.data!.find((x) => x.id === e.target.value); if (p) { const n = employeeName(p); setMentions((m) => ({ ...m, [p.id]: n })); setBody((b) => `${b}${b && !b.endsWith(' ') ? ' ' : ''}@${n} `) } }}>
+              <option value="">@ Mention a colleague…</option>{people.data.filter((p) => p.id !== membership?.id && p.status === 'active').map((p) => <option key={p.id} value={p.id}>{employeeName(p)}</option>)}
+            </SelectInput></div>
+          )}
           {post.error && <div className="mt-3"><Notice title="Couldn’t post your comment">{post.error.message}</Notice></div>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             {canCustomer ? (

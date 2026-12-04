@@ -4,7 +4,10 @@ import { Toaster } from 'sonner'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { RequireAuth } from '@/features/auth/auth'
 import { AuditLogPage } from '@/features/audit/AuditLogPage'
-import { AcceptInvitePage, ChangePasswordPage, LoginPage, RegisterPage } from '@/features/auth/AuthPages'
+import { AcceptInvitePage, ChangePasswordPage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailPage } from '@/features/auth/AuthPages'
+import { NotificationsPage } from '@/features/notifications/NotificationsPage'
+import { PublicSharePage } from '@/features/share/PublicSharePage'
+import { ReminderRulesPage } from '@/features/settings/ReminderRulesPage'
 import { ComplaintDetailPage } from '@/features/complaints/ComplaintDetailPage'
 import { ComplaintsPage } from '@/features/complaints/ComplaintsPage'
 import { CustomFieldsPage } from '@/features/settings/CustomFieldsPage'
@@ -32,6 +35,10 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/accept-invite" element={<AcceptInvitePage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/s/:token" element={<PublicSharePage />} />
           <Route element={<RequireAuth />}>
             <Route path="/change-password" element={<ChangePasswordPage />} />
             <Route path="/:slug" element={<AppLayout />}>
@@ -43,10 +50,12 @@ export default function App() {
               <Route path="eight-d" element={<EightDListPage />} />
               <Route path="eight-d/:id" element={<EightDDetailPage />} />
               <Route path="tasks" element={<TasksPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
               <Route path="employees" element={<EmployeesPage />} />
               <Route path="roles" element={<RolesPage />} />
               <Route path="organization" element={<OrganizationPage />} />
               <Route path="settings/complaints" element={<ComplaintSettingsPage />} />
+              <Route path="settings/reminders" element={<ReminderRulesPage />} />
               <Route path="settings/custom-fields" element={<CustomFieldsPage />} />
               <Route path="audit" element={<AuditLogPage />} />
             </Route>

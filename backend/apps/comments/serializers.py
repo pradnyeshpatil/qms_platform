@@ -17,11 +17,12 @@ class CommentSerializer(serializers.ModelSerializer):
     is_edited = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
     body = serializers.CharField(max_length=10000)
+    mentions = serializers.ListField(child=serializers.UUIDField(), write_only=True, required=False, max_length=20)
 
     class Meta:
         model = Comment
-        fields = ["id", "target_type", "target_id", "body", "visibility", "author", "author_name", "is_edited",
-                  "can_edit", "edited_at", "created_at"]
+        fields = ["id", "target_type", "target_id", "body", "visibility", "mentions", "author", "author_name",
+                  "is_edited", "can_edit", "edited_at", "created_at"]
         read_only_fields = ["id", "author", "edited_at", "created_at"]
 
     def validate_body(self, value):

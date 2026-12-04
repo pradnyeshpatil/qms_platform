@@ -7,8 +7,8 @@ Status of `PROJECT_SPEC.md` §26. Each phase ends with green tests, updated docs
 | 0 Architecture & planning | **Done** — `docs/*` (written retrospectively alongside Phase 1) |
 | 1 Foundation | **Done** — see below |
 | 2 Core complaints | **Done** (backend + frontend in the new design, unified Phase 1 pages, unit tests) |
-| 3 8D reporting | **In progress** — backend, frontend and PDF export done (173 backend + 39 frontend tests green). See `PHASE_3_PLAN.md` |
-| 4 Advanced (custom fields [8D reports done early, see Phase 3], Celery reminders, notifications, audit UI, share links) | Not started |
+| 3 8D reporting | **Done** — backend, frontend, PDF export (173 backend + 39 frontend tests). See `PHASE_3_PLAN.md` |
+| 4 Advanced (custom fields [8D reports done early, see Phase 3], Celery reminders, notifications, audit UI, share links) | **Done** — backend (4.1-4.4) and frontend (4.5); 212 backend + 62 frontend tests. See `PHASE_4_PLAN.md` |
 | 5 Platform administration | Not started |
 | 6 Production readiness | Not started |
 | Final polish pass | Planned for after the main features: Playwright E2E suite in CI, JS bundle code-splitting (single chunk > 500 kB), dark mode |

@@ -65,6 +65,7 @@ export function LoginPage() {
       <Segmented label="Sign-in method" value={mode} onChange={(k) => { setMode(k); m.reset() }} options={[{ value: 'email', label: 'Email' }, { value: 'username', label: 'Username' }]} />
       {mode === 'email' ? <EmailForm onSubmit={(v) => m.mutate(v)} /> : <UsernameForm onSubmit={(v) => m.mutate(v)} />}
       {m.error && <Notice>{m.error.message}</Notice>}
+      {mode === 'email' && <p className="text-sm text-slate-500"><FooterLink to="/forgot-password">Forgot your password?</FooterLink></p>}
       <p className="text-sm text-slate-500">New here? <FooterLink to="/register">Register your company</FooterLink></p>
     </AuthShell>
   )
@@ -243,6 +244,82 @@ export function AcceptInvitePage() {
           <Link to="/login" className={buttonClass('primary', 'lg', 'w-full')}>Sign in</Link>
         </div>
       )}
+    </AuthShell>
+  )
+}
+
+const forgotSchema = z.object({ email: z.string().email('Enter a valid email') })
+
+/** Asks for a reset link. The answer is always the same, so it never reveals which addresses have accounts. */
+export function ForgotPasswordPage() {
+  const form = useForm({ resolver: zodResolver(forgotSchema), defaultValues: { email: '' } })
+  const m = useMutation({ mutationFn: (v: z.infer<typeof forgotSchema>) => api('/api/v1/auth/password-reset/', { method: 'POST', body: v }) })
+  const { errors } = form.formState
+  const throttled = m.error instanceof ApiError && m.error.status === 429
+  return (
+    <AuthShell title="Reset your password" subtitle="Enter your email and we’ll send you a link.">
+      {m.isSuccess ? (
+        <Notice tone="success" title="Check your inbox">If that address has an account, a reset link is on its way. It works once and expires in two hours.</Notice>
+      ) : (
+        <form onSubmit={form.handleSubmit((v) => m.mutate(v))} className="space-y-4">
+          <FormField label="Email" htmlFor="freset" error={errors.email?.message}><TextInput id="freset" type="email" autoComplete="email" {...form.register('email')} /></FormField>
+          {m.error && <Notice>{throttled ? 'Too many requests. Please wait a while and try again.' : m.error.message}</Notice>}
+          <Button type="submit" size="lg" className="w-full" loading={m.isPending}>Send reset link</Button>
+        </form>
+      )}
+      <p className="text-sm text-slate-500">Remembered it? <FooterLink to="/login">Back to sign in</FooterLink></p>
+    </AuthShell>
+  )
+}
+
+const resetSchema = z
+  .object({ new_password: z.string().min(8, 'At least 8 characters'), confirm: z.string() })
+  .refine((v) => v.new_password === v.confirm, { message: 'Passwords do not match', path: ['confirm'] })
+
+/** Landing page for the link in the reset email: /reset-password?uid=…&token=… */
+export function ResetPasswordPage() {
+  const sp = new URLSearchParams(useLocation().search)
+  const uid = sp.get('uid') ?? '', token = sp.get('token') ?? ''
+  const form = useForm({ resolver: zodResolver(resetSchema), defaultValues: { new_password: '', confirm: '' } })
+  const m = useMutation({
+    mutationFn: (v: z.infer<typeof resetSchema>) => api('/api/v1/auth/password-reset/confirm/', { method: 'POST', body: { uid, token, new_password: v.new_password } }),
+    onError: (e) => { if (e instanceof ApiError) for (const [k, msg] of Object.entries(e.fieldErrors)) if (k === 'new_password') form.setError('new_password', { message: msg }) },
+  })
+  const { errors } = form.formState
+  const brokenLink = m.error instanceof ApiError && !m.error.fieldErrors.new_password
+  if (!uid || !token) return <AuthShell title="This link isn’t complete"><Notice>Open the full link from your email, or <FooterLink to="/forgot-password">ask for a new one</FooterLink>.</Notice></AuthShell>
+  return (
+    <AuthShell title="Choose a new password" subtitle="You’ll be signed out everywhere else.">
+      {m.isSuccess ? (
+        <><Notice tone="success" title="Password changed">You can sign in with your new password now.</Notice><Link to="/login" className={buttonClass('primary', 'lg', 'w-full')}>Go to sign in</Link></>
+      ) : (
+        <form onSubmit={form.handleSubmit((v) => m.mutate(v))} className="space-y-4">
+          <FormField label="New password" htmlFor="rnew" error={errors.new_password?.message}><TextInput id="rnew" type="password" autoComplete="new-password" {...form.register('new_password')} /></FormField>
+          <FormField label="Confirm new password" htmlFor="rconfirm" error={errors.confirm?.message}><TextInput id="rconfirm" type="password" autoComplete="new-password" {...form.register('confirm')} /></FormField>
+          {brokenLink && <Notice>{m.error!.message} <FooterLink to="/forgot-password">Ask for a new link</FooterLink></Notice>}
+          <Button type="submit" size="lg" className="w-full" loading={m.isPending}>Change password</Button>
+        </form>
+      )}
+    </AuthShell>
+  )
+}
+
+/** Landing page for the link in the verification email: /verify-email?token=… (the signed token is the credential). */
+export function VerifyEmailPage() {
+  const token = new URLSearchParams(useLocation().search).get('token') ?? ''
+  const qc = useQueryClient()
+  const { data: me } = useMe()
+  const q = useQuery({
+    queryKey: ['verify-email', token], enabled: !!token, retry: false, staleTime: Infinity,
+    queryFn: async () => { const r = await api<{ verified: boolean }>('/api/v1/auth/verify-email/', { method: 'POST', body: { token } }); qc.invalidateQueries({ queryKey: ME_KEY }); return r },
+  })
+  const home = me ? '/' : '/login'
+  return (
+    <AuthShell title={q.isSuccess ? 'Email verified' : 'Verifying your email'}>
+      {!token || q.isError ? <Notice title="This link didn’t work">{q.error?.message ?? 'The link is incomplete.'} Open the app and ask for a new verification email.</Notice>
+        : q.isSuccess ? <Notice tone="success" title="Thanks, that address is confirmed">You can now share reports with customers.</Notice>
+        : <p className="text-sm text-slate-500" role="status">Checking your link…</p>}
+      <Link to={home} className={buttonClass(q.isSuccess ? 'primary' : 'secondary', 'lg', 'w-full')}>{me ? 'Back to my workspace' : 'Go to sign in'}</Link>
     </AuthShell>
   )
 }

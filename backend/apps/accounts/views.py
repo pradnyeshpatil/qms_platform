@@ -7,10 +7,14 @@ from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from . import services
-from .serializers import ChangePasswordSerializer, LoginSerializer, MeSerializer
+from .serializers import (
+    ChangePasswordSerializer, EmailTokenSerializer, LoginSerializer, MeSerializer, PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+)
 
 
 class CsrfOnlySessionAuthentication(SessionAuthentication):
@@ -91,3 +95,61 @@ class ChangePasswordView(APIView):
         )
         update_session_auth_hash(request, request.user)  # keep this session, drop nothing else
         return Response(MeSerializer(request.user).data)
+
+
+class AccountEmailAnonThrottle(AnonRateThrottle):
+    scope = "account_email"
+
+
+class AccountEmailUserThrottle(UserRateThrottle):
+    scope = "account_email"
+
+
+class SendVerificationView(APIView):
+    authz_exempt = "any authenticated user may ask for a verification email for their own address"
+    throttle_classes = [AccountEmailUserThrottle]
+
+    @extend_schema(request=None, responses={200: OpenApiResponse(description="{sent: bool}")})
+    def post(self, request):
+        return Response({"sent": services.send_verification_email(request.user)})
+
+
+class VerifyEmailView(APIView):
+    authz_exempt = "public: the signed link in the email is the credential"
+    permission_classes = [AllowAny]
+    authentication_classes = [CsrfOnlySessionAuthentication]
+
+    @extend_schema(request=EmailTokenSerializer, responses={200: OpenApiResponse(description="{verified: true}")})
+    def post(self, request):
+        s = EmailTokenSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        services.verify_email(s.validated_data["token"])
+        return Response({"verified": True})
+
+
+class PasswordResetRequestView(APIView):
+    authz_exempt = "public: self-service password reset"
+    permission_classes = [AllowAny]
+    authentication_classes = [CsrfOnlySessionAuthentication]
+    throttle_classes = [AccountEmailAnonThrottle]
+
+    @extend_schema(request=PasswordResetRequestSerializer, responses={200: OpenApiResponse(description="Always the same")})
+    def post(self, request):
+        s = PasswordResetRequestSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        services.request_password_reset(s.validated_data["email"])
+        return Response({"detail": "If that address has an account, a reset link is on its way."})
+
+
+class PasswordResetConfirmView(APIView):
+    authz_exempt = "public: the emailed token is the credential"
+    permission_classes = [AllowAny]
+    authentication_classes = [CsrfOnlySessionAuthentication]
+    throttle_classes = [AccountEmailAnonThrottle]
+
+    @extend_schema(request=PasswordResetConfirmSerializer, responses={200: OpenApiResponse(description="Password changed")})
+    def post(self, request):
+        s = PasswordResetConfirmSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        services.confirm_password_reset(**s.validated_data)
+        return Response({"detail": "Password changed. You can sign in now."})

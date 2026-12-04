@@ -9,7 +9,7 @@ export type Membership = {
 }
 export type Me = {
   id: string; email: string | null; first_name: string; last_name: string
-  must_change_password: boolean; memberships: Membership[]
+  must_change_password: boolean; email_verified: boolean; memberships: Membership[]
 }
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] }
 

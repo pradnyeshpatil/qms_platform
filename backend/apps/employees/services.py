@@ -188,7 +188,9 @@ def accept_invitation(*, token: str, password: str | None, session_user) -> Memb
         _check_password(password, user)
         user.set_password(password)
         user.must_change_password = False
-        user.save(update_fields=["password", "must_change_password"])
+        if user.email and user.email_verified_at is None:  # they received the invitation link at this address
+            user.email_verified_at = timezone.now()
+        user.save(update_fields=["password", "must_change_password", "email_verified_at"])
     now = timezone.now()
     membership.status = Membership.Status.ACTIVE
     membership.joined_at = now

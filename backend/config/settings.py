@@ -43,6 +43,8 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.comments",
     "apps.attachments",
+    "apps.notifications",
+    "apps.sharing",
 ]
 
 MIDDLEWARE = [
@@ -124,6 +126,11 @@ REST_FRAMEWORK = {
     ],
     "EXCEPTION_HANDLER": "apps.core.exceptions.exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {
+        "public_share": env("THROTTLE_PUBLIC_SHARE", "60/min"),
+        "public_unlock": env("THROTTLE_PUBLIC_UNLOCK", "10/min"),
+        "account_email": env("THROTTLE_ACCOUNT_EMAIL", "5/hour"),
+    },
 }
 
 SPECTACULAR_SETTINGS = {
@@ -186,3 +193,24 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Background jobs (PROJECT_SPEC §12). Redis broker; tasks are idempotent and carry ids, never objects.
+CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
+CELERY_TASK_ALWAYS_EAGER = env("CELERY_TASK_ALWAYS_EAGER", "0") == "1"  # tests force this on
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TIMEZONE = "UTC"
+CELERY_BEAT_SCHEDULE = {
+    "reminder-scan": {"task": "apps.notifications.tasks.scan_all_companies", "schedule": 3600.0},  # hourly
+}
+REMINDER_HOUR_LOCAL = int(env("REMINDER_HOUR_LOCAL", "7"))  # no reminders before this hour in the company's time zone
+
+# Customer share links (PROJECT_SPEC §15).
+SHARE_LINK_DEFAULT_DAYS = int(env("SHARE_LINK_DEFAULT_DAYS", "14"))
+SHARE_LINK_MAX_DAYS = int(env("SHARE_LINK_MAX_DAYS", "90"))
+SHARE_PASSWORD_MAX_FAILURES = int(env("SHARE_PASSWORD_MAX_FAILURES", "5"))  # per link, within the window below
+SHARE_PASSWORD_LOCK_MINUTES = int(env("SHARE_PASSWORD_LOCK_MINUTES", "15"))
+SHARE_ACCESS_TOKEN_SECONDS = int(env("SHARE_ACCESS_TOKEN_SECONDS", str(30 * 60)))
+EMAIL_VERIFICATION_TTL_HOURS = int(env("EMAIL_VERIFICATION_TTL_HOURS", "72"))
+PASSWORD_RESET_TIMEOUT = int(env("PASSWORD_RESET_TIMEOUT", str(2 * 60 * 60)))  # seconds

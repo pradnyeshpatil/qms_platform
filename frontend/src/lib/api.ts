@@ -58,9 +58,9 @@ export async function ensureCsrf() {
   if (!getCookie('csrftoken')) await fetch('/api/v1/auth/csrf/', { credentials: 'same-origin' })
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
   const method = opts.method ?? 'GET'
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers }
   if (method !== 'GET') {
     await ensureCsrf()
     headers['X-CSRFToken'] = decodeURIComponent(getCookie('csrftoken') ?? '')

@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
+from apps.notifications.services import membership_of, notify
 from apps.rbac.authorization import can
 
 from .hooks import notify_source
@@ -49,6 +50,9 @@ def create_task(*, company, user, membership=None, data, source_type="", source_
     audit.log(company=company, user=user, action="task.created", target=task,
               changes={"assignee": {"to": assignee.display_name if assignee else None},
                        "complaint": {"to": str(task.complaint) if task.complaint_id else None}})
+    notify(company=company, recipients=[assignee], type="task_assigned", actor=user, target=task,
+           title=f"New task: {task.title}",
+           body=f"{user.full_name or user.email} assigned you a task" + (f", due {task.due_date}." if task.due_date else "."))
     return task
 
 
@@ -67,6 +71,7 @@ def update_task(task: Task, data, *, user=None, membership=None) -> Task:
     reassigned = None
     if new_assignee is not UNSET and (new_assignee.pk if new_assignee else None) != task.assignee_id:
         _require(membership, "tasks.assign", "You do not have permission to assign tasks.")
+        old_assignee = task.assignee
         reassigned = {"assignee": {"from": task.assignee.display_name if task.assignee_id else None,
                                    "to": new_assignee.display_name if new_assignee else None}}
         task.assignee = new_assignee
@@ -75,6 +80,10 @@ def update_task(task: Task, data, *, user=None, membership=None) -> Task:
         audit.log(company=task.company, user=user, action="task.updated", target=task, changes=changes)
     if reassigned:
         audit.log(company=task.company, user=user, action="task.reassigned", target=task, changes=reassigned)
+        notify(company=task.company, recipients=[new_assignee], type="task_assigned", actor=user, target=task,
+               title=f"New task: {task.title}", body="You were assigned this task.")
+        notify(company=task.company, recipients=[old_assignee], type="task_unassigned", actor=user, target=task,
+               title=f"Task reassigned: {task.title}", body="This task is no longer assigned to you.")
     return task
 
 
@@ -102,6 +111,10 @@ def change_status(task: Task, status: str, *, notes=None, user=None, membership=
     audit.log(company=task.company, user=user, action=action, target=task,
               changes={"status": {"from": old, "to": status}})
     notify_source(task)
+    if status == Task.Status.DONE:
+        notify(company=task.company, recipients=[membership_of(task.company, task.created_by)], type="task_completed",
+               actor=user, target=task, title=f"Task completed: {task.title}",
+               body=f"{user.full_name or user.email if user else 'Someone'} completed this task.")
     return task
 
 
