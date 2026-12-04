@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
+from apps.notifications.services import membership_of, notify
 from apps.core.context import get_request_context
 from apps.core.exceptions import EditConflict
 from apps.core.services import next_sequence_value
@@ -296,6 +297,8 @@ def set_section_owner(report: EightDReport, code: str, owner, *, user=None):
     _bump(section, owner=owner)
     audit.log(company=report.company, user=user, action="eight_d.section_owner_changed", target=report,
               changes={"section": code, "owner": {"from": before, "to": _name(owner)}})
+    notify(company=report.company, recipients=[owner], type="section_assigned", actor=user, target=report,
+           title=f"You own section {code}: {report.number}", body=f"You were made owner of {code} in {report.title or report.number}.")
     return section
 
 
@@ -404,6 +407,8 @@ def request_approval(report: EightDReport, *, approver=None, user=None, membersh
     _move(report, EightDReport.Status.PENDING_APPROVAL)
     audit.log(company=report.company, user=user, action="eight_d.approval_requested", target=report,
               changes={"approver": _name(report.approver), "revision": report.revision})
+    notify(company=report.company, recipients=[report.approver], type="approval_requested", actor=user, target=report,
+           title=f"Approval requested: {report.number}", body=f"{report.title or report.number} is waiting for your approval.")
     return report
 
 
@@ -434,6 +439,10 @@ def decide_approval(report: EightDReport, *, decision, comment="", signed_name="
         _move(report, EightDReport.Status.IN_PROGRESS)
     audit.log(company=report.company, user=user, action=f"eight_d.{decision}", target=report,
               changes={"revision": report.revision, "comment": comment})
+    notify(company=report.company, recipients=[report.team_leader, membership_of(report.company, report.created_by)],
+           type="approval_decided", actor=user, target=report, title=f"Report {decision}: {report.number}",
+           body=(f"{_name(membership) or 'The approver'} {decision} {report.title or report.number}."
+                 + (f" Comment: {comment}" if comment else "")))
     return report
 
 
@@ -448,6 +457,8 @@ def submit_report(report: EightDReport, *, method, recipient, user=None, members
     _take_snapshot(report, ReportRevision.Kind.SUBMITTED, user)
     audit.log(company=report.company, user=user, action="eight_d.submitted", target=report,
               changes={"method": method, "recipient": recipient, "revision": report.revision})
+    notify(company=report.company, recipients=[report.team_leader], type="report_submitted", actor=user, target=report,
+           title=f"Report sent to customer: {report.number}", body=f"Sent to {recipient.strip()} via {method.strip()}.")
     return report
 
 

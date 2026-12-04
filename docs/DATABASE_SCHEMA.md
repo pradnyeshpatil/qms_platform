@@ -34,7 +34,21 @@ erDiagram
     CUSTOMER { uuid id PK; uuid company_id FK; string name; string status; datetime deleted_at }
     COMPLAINT { uuid id PK; uuid company_id FK; string number "CMP-YYYY-NNNNN"; uuid customer_id FK; uuid owner_id FK; uuid department_id FK; uuid plant_id FK; string severity; string status; date due_date; datetime deleted_at }
     NUMBER_SEQUENCE { int id PK; uuid company_id FK; string key; int year; int last_value }
+    MEMBERSHIP ||--o{ NOTIFICATION : receives
+    MEMBERSHIP ||--o{ NOTIFICATION_PREFERENCE : sets
+    COMPANY ||--o{ REMINDER_RULE : configures
+    REMINDER_RULE ||..o{ REMINDER_LOG : "dedupes via rule_key"
+    EIGHT_D_REPORT ||--o{ SHARE_LINK : shared
+    REPORT_REVISION ||--o{ SHARE_LINK : frozen
+    SHARE_LINK ||--o{ SHARE_ACCESS_LOG : logs
+    NOTIFICATION { uuid id PK; uuid company_id FK; uuid recipient_id FK; string type; string title; text body; string target_type; uuid target_id; datetime read_at; datetime emailed_at }
+    NOTIFICATION_PREFERENCE { int id PK; uuid membership_id FK; string type; bool email_enabled "unique (membership,type)" }
+    REMINDER_RULE { int id PK; uuid company_id FK; string key "unique per company"; bool enabled; int days }
+    REMINDER_LOG { int id PK; uuid company_id FK; string rule_key; string target_type; uuid target_id; uuid recipient_id FK; string window "UNIQUE over all six" }
+    SHARE_LINK { uuid id PK; uuid company_id FK; uuid report_id FK; uuid revision_id FK; string token_hash UK "sha256"; string token_hint; datetime expires_at; datetime revoked_at; string password_hash "argon2, optional"; bool allow_download_pdf; int view_count }
+    SHARE_ACCESS_LOG { uuid id PK; uuid link_id FK; string outcome "viewed|pdf|unlocked|bad_password|locked|denied"; ip ip_address; datetime created_at }
 ```
+`USER.email_verified_at` (nullable) records proof of control of the email address.
 
 ## Constraints worth knowing
 

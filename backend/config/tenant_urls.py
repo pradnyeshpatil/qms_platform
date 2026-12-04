@@ -13,7 +13,9 @@ from apps.customers.views import CustomerViewSet
 from apps.eight_d_reports.models import ROW_MODELS
 from apps.eight_d_reports.views import EightDReportViewSet, make_row_viewset
 from apps.employees.views import EmployeeViewSet
+from apps.notifications.views import NotificationViewSet, PreferencesView, ReminderRuleViewSet
 from apps.rbac.views import PermissionCatalogView, RoleViewSet
+from apps.sharing.views import ShareLinkViewSet
 from apps.tasks.views import TaskViewSet
 from apps.tenants.org import DepartmentViewSet, PlantViewSet
 
@@ -35,10 +37,14 @@ router.register("tasks", TaskViewSet, basename="task")
 router.register("plants", PlantViewSet, basename="plant")
 router.register("departments", DepartmentViewSet, basename="department")
 router.register("roles", RoleViewSet, basename="role")
+router.register("share-links", ShareLinkViewSet, basename="share-link")
+router.register("notifications", NotificationViewSet, basename="notification")
+router.register("reminder-rules", ReminderRuleViewSet, basename="reminder-rule")
 router.register("employees", EmployeeViewSet, basename="employee")
 
 urlpatterns = [
     path("permissions/", PermissionCatalogView.as_view(), name="permission-catalog"),
+    path("notification-preferences/", PreferencesView.as_view(), name="notification-preferences"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("", include(router.urls)),
 ]

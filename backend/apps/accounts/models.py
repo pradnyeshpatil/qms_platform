@@ -33,6 +33,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     phone = models.CharField(max_length=40, blank=True)
     # Set for admin-issued temporary passwords; enforced by the API until the user changes it.
     must_change_password = models.BooleanField(default=False)
+    # Set once the user proves control of `email` (link click, or accepting an emailed invitation). Gates external sharing.
+    email_verified_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
@@ -52,6 +54,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         if self.email:
             self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None and bool(self.email)
 
     @property
     def full_name(self):

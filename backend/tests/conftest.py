@@ -79,3 +79,19 @@ def tenant_url(slug, resource, pk=None, action=None):
     if action:
         u += f"{action}/"
     return u
+
+
+@pytest.fixture(autouse=True)
+def _celery_eager():
+    """Run Celery tasks inline in tests (they are still enqueued through transaction.on_commit)."""
+    from config.celery import app
+
+    app.conf.task_always_eager = True
+    app.conf.task_eager_propagates = True
+
+
+@pytest.fixture(autouse=True)
+def _clear_throttle_cache():
+    from django.core.cache import cache
+
+    cache.clear()

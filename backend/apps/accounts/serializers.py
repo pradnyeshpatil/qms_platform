@@ -24,6 +24,20 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password = serializers.CharField(write_only=True, trim_whitespace=False)
 
 
+class EmailTokenSerializer(serializers.Serializer):
+    token = serializers.CharField()
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+
 class MembershipSummarySerializer(serializers.Serializer):
     id = serializers.UUIDField()
     status = serializers.CharField()
@@ -48,6 +62,7 @@ class MeSerializer(serializers.Serializer):
     first_name = serializers.CharField()
     last_name = serializers.CharField()
     must_change_password = serializers.BooleanField()
+    email_verified = serializers.BooleanField()
     memberships = serializers.SerializerMethodField()
 
     def get_memberships(self, user):

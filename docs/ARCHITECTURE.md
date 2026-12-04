@@ -89,6 +89,24 @@ Dependency rule: `core` ← `accounts/rbac/tenants` ← `employees` ← domain a
   not on every save, so drafts stay easy to save. Snapshots include values and schema.
 * Not yet: custom fields on complaints and on individual list rows (containment actions etc.), file-upload fields, PDF rendering (slice 3.4).
 
+## Notifications, reminders and share links (Phase 4)
+
+* **Celery + Redis** (`config/celery.py`; `worker` and `beat` services in `docker-compose.yml`). Tasks take ids, never objects, are idempotent,
+  retry with backoff and log a dead-letter line after the last retry (`DeadLetterTask`). Tests run them eagerly.
+* **`notifications` app:** `notify()` is called from the service layer on domain events. The in-app `Notification` row is written in the caller's
+  transaction; email is a Celery task queued with `transaction.on_commit`, so a rolled-back change sends nothing. Never notifies the actor,
+  inactive or foreign members; per-user, per-type email opt-out (`NotificationPreference`).
+* **Reminders:** hourly Beat job fans out one scan per live company. `ReminderRule` (per company, lazily seeded) decides what and when; `ReminderLog`
+  has a DB-unique key so a reminder is claimed before it is sent and never repeated in the same window. "Today" is the company's time zone and nothing
+  is sent before `REMINDER_HOUR_LOCAL`.
+* **`sharing` app:** `ShareLink` points at one immutable `ReportRevision`. Token = 32 random bytes, only the SHA-256 stored. Public endpoints use no
+  session authentication at all (no cookie / CSRF surface), are throttled, and answer 404 for unknown tokens. A password link hands out a short-lived
+  signed access token; wrong passwords are counted from `ShareAccessLog` and lock the link. The customer sees the snapshot minus internal ids and
+  `customer_visible` comments only (no attachments yet).
+* **Accounts:** email verification (signed, expiring, bound to the address) gates link creation; self-service password reset uses Django's token
+  generator, so a link works once and dies when the password changes.
+* Throttle counters use Django's cache (LocMem in dev); point `CACHES` at Redis for multi-process production (Phase 6).
+
 ## Employee onboarding
 
 * **Email invitation:** random 256-bit token, only its SHA-256 stored, 7-day expiry, single use, resend (invalidates the old

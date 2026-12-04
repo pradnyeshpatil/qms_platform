@@ -9,6 +9,7 @@ import { Chip } from '@/components/kit/pills'
 import { api, tenantPath } from '@/lib/api'
 import { useCan } from '@/features/auth/auth'
 import { dateTime } from '@/lib/format'
+import { ShareLinksSection } from '@/features/share/ShareLinks'
 import { useSlug } from '@/layout/AppLayout'
 import type { EightDDetail, Revision } from './types'
 
@@ -30,6 +31,7 @@ export function RevisionsPanel({ report }: { report: EightDDetail }) {
   const can = useCan()
   const [open, setOpen] = useState<Revision | null>(null)
   return (
+    <>
     <Card className="p-5">
       {q.isLoading ? <ListSkeleton rows={2} /> : q.isError ? <ErrorPanel error={q.error} onRetry={() => q.refetch()} /> : !q.data?.length ? (
         <EmptyPanel icon={<History className="h-6 w-6" />} title="No snapshots yet" hint="A locked snapshot is saved when the report is approved and again when it is sent to the customer." />
@@ -52,5 +54,7 @@ export function RevisionsPanel({ report }: { report: EightDDetail }) {
       )}
       {open && <SnapshotModal report={report} rev={open} onClose={() => setOpen(null)} />}
     </Card>
+    {can('reports.share') && !!q.data?.length && <ShareLinksSection report={report} />}
+    </>
   )
 }

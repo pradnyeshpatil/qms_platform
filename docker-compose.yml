@@ -41,6 +41,35 @@ services:
       redis:
         condition: service_started
 
+  worker:
+    build: ./backend
+    command: celery -A config worker -l info
+    environment: &backend-env
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-qms}
+      POSTGRES_USER: ${POSTGRES_USER:-qms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-qms}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      REDIS_URL: redis://redis:6379/0
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  beat:   # schedules the hourly reminder scan; run exactly one
+    build: ./backend
+    command: celery -A config beat -l info
+    environment: *backend-env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - redis
+
   frontend:
     build: ./frontend
     environment:

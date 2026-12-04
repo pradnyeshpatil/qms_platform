@@ -56,6 +56,7 @@ class CommentViewSet(TenantViewMixin, viewsets.ModelViewSet):
         serializer.instance = services.create_comment(
             company=self.request.company, membership=self.request.membership, target=target,
             target_type=d["target_type"], body=d["body"], visibility=d.get("visibility", Comment.Visibility.INTERNAL),
+            mentions=d.get("mentions", []),
         )
 
     def perform_update(self, serializer):

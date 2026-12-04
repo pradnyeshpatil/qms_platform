@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { Activity, ArrowLeft, Check, History, ListTodo, MessageSquare, Paperclip, Pencil } from 'lucide-react'
+import { Activity, ArrowLeft, Check, History, Link2, ListTodo, MessageSquare, Paperclip, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -22,6 +22,7 @@ import { isConflict, useCustomFields, useRefreshReport, useReport } from './api'
 import { CustomFieldsCard } from './CustomFields'
 import { employeeName } from './fields'
 import { RevisionsPanel } from './RevisionsPanel'
+import { ShareDialog } from '@/features/share/ShareLinks'
 import { FISHBONE, ROWS, SECTIONS, WHYS } from './sections'
 import { RowList, SectionHeader, SingleSection } from './SectionViews'
 import { ProgressBar, ReportStatus } from './StatusBadge'
@@ -75,6 +76,7 @@ export function EightDDetailPage() {
   const refresh = useRefreshReport()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const view = (sp.get('s') ?? 'D0') as SectionCode | Extra
   const go = (v: string) => { const n = new URLSearchParams(sp); n.set('s', v); setSp(n, { replace: true }) }
   const del = useMutation({
@@ -112,6 +114,7 @@ export function EightDDetailPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {can('reports.share') && ['approved', 'submitted', 'closed'].includes(r.status) && <Button variant="secondary" size="sm" onClick={() => setSharing(true)}><Link2 className="h-3.5 w-3.5" /> Share</Button>}
             {canEdit && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> Details</Button>}
             {r.status === 'draft' && can('eight_d_reports.update') && <Button variant="danger-soft" size="sm" loading={del.isPending} onClick={() => setDeleting(true)}>Delete draft</Button>}
           </div>
@@ -183,6 +186,7 @@ export function EightDDetailPage() {
           {view === 'revisions' && <RevisionsPanel report={r} />}
         </div>
       </div>
+      <ShareDialog report={r} open={sharing} onOpenChange={setSharing} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title="Delete this draft?" description={`${r.number} is removed. Only drafts can be deleted; this is recorded in the audit log.`} confirmLabel="Delete draft" danger loading={del.isPending} onConfirm={() => del.mutate()} />
       <EditHeaderModal key={r.version} report={r} open={editing} onOpenChange={setEditing} />
     </>
