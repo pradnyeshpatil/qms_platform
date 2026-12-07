@@ -18,9 +18,12 @@ DEFAULT_DEPARTMENTS = ["Quality", "Production", "Engineering", "Maintenance", "L
 def seed_company_defaults(company: Company) -> dict:
     """Default workspace content: system roles, the main plant, standard departments.
 
-    The 8D lifecycle is a fixed enum (nothing to seed per company). TODO(Phase 5): subscription row.
+    The 8D lifecycle is a fixed enum (nothing to seed per company). Also starts the trial subscription.
     """
     from apps.complaints.services import seed_company_config
+    from apps.subscriptions.services import start_trial
+
+    start_trial(company)
 
     roles = rbac_services.seed_company_roles(company)
     plant = Plant.objects.create(company=company, name=DEFAULT_PLANT)

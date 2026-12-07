@@ -75,6 +75,33 @@ Status conventions: **401/403** unauthenticated · **403** authenticated member 
 Unknown token 404; expired 410 `link_expired`; revoked or company suspended 410 `link_revoked`. Throttled per IP (60/min read, 10/min unlock).
 Every response: `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`.
 
+### Phase 5 tenant additions (`/api/v1/c/{slug}/…`)
+
+| Path | Notes |
+|---|---|
+| `subscription/` | GET plan, status, effective status, `read_only_mode`, `in_grace_period`, limits, features, usage (`settings.manage`) |
+| `support/tickets/` (+ `?status=&priority=&category=&search=`), `support/tickets/{id}/` | `support.create`; POST `{subject, description, category?, priority?, related_target_type?, related_target_id?}` (multipart `files` allowed). Detail carries **public** messages only. Works in read-only mode |
+| `support/tickets/{id}/reply/`, `…/close/`, `…/attachments/{aid}/` | `support.create`; reply takes `body` (+ `files`); download is `nosniff`, `attachment`, no-store |
+| `support/tickets/{id}/grant-access/` | `support_access.manage`; `{duration_hours}` lets the assigned agent read company data (403/400 if nobody who can use a grant is assigned) |
+| `support-access/` , `support-access/{id}/approve|deny|revoke/` | `support_access.manage`: every access request / emergency grant with `access_count`, `last_accessed_at` |
+
+New error codes: `subscription_read_only`, `plan_limit_reached`, `feature_not_in_plan` (all 403).
+
+### Platform API (`/api/v1/platform/…`, separate realm: own sign-in, session flag, permission catalog)
+
+| Path | Permission | Notes |
+|---|---|---|
+| `auth/login/` -> `auth/mfa/setup/` -> `auth/mfa/setup/confirm/` or `auth/mfa/verify/`; `auth/logout/`, `auth/me/` | public / any staff | Throttled (`platform_auth`), lockout, IP allowlist. `login` answers `{next}` |
+| `staff/`, `staff/{id}/` (PATCH `role,is_active,allowed_ips`), `staff/{id}/reset-mfa/` | `staff.manage` | Last active superadmin is protected |
+| `companies/` (`?status=&search=`), `companies/{id}/`, `…/suspend/`, `…/activate/` | `companies.view` / `companies.manage` | Metadata only; suspend needs a reason (10+ chars) |
+| `plans/`, `plans/{id}/` (no delete) | `subscriptions.view` / `plans.manage` | Deactivate instead of delete |
+| `subscriptions/` (`?status=&company=`), `…/{id}/`, `…/change-plan/`, `…/set-status/`, `…/extend-trial/`, `…/terms/` (PATCH), `…/events/` | `subscriptions.view` / `subscriptions.manage` | Every change is a `SubscriptionEvent` and a platform audit entry |
+| `access-grants/` (+`emergency/`, `{id}/review/`, `{id}/revoke/`) | `grants.request` / `grants.emergency` | Agents see their own grants, superadmins all |
+| `company-data/{company_id}/complaints/[{id}/]`, `…/eight-d-reports/[{id}/]` | `grants.access` + an **active grant** (403 `no_active_grant`) | Read-only; every read audited on both sides |
+| `support/tickets/` (+ `?mine=&unassigned=&company=`), `{id}/`, `reply/` (`visibility`, `status`), `assign/`, `set-status/`, `set-priority/`, `escalate/`, `attachments/{aid}/` | `support.view` / `support.manage` | Includes internal notes |
+| `analytics/overview/` | `analytics.view` | Aggregates only: companies, growth, subscriptions + MRR, usage, support, pending emergency reviews |
+| `audit-log/` (`?action=&company=`) | `audit.view` | Append-only |
+
 Search/filter/order: `?search=`, `?ordering=`, plus `status`, `severity`, `customer`, `owner`, `overdue` where relevant.
 
 ## Rules worth testing against

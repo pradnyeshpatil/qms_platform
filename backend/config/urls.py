@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/v1/health/", HealthView.as_view()),
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/auth/", include("apps.employees.urls")),
+    path("api/v1/platform/", include("apps.platform_admin.urls")),
     path("api/v1/public/share/<str:token>/", share_views.PublicShareMetaView.as_view()),
     path("api/v1/public/share/<str:token>/unlock/", share_views.PublicShareUnlockView.as_view()),
     path("api/v1/public/share/<str:token>/report/", share_views.PublicShareReportView.as_view()),

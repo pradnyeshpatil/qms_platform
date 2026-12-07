@@ -11,3 +11,4 @@ Pillow>=10.4
 reportlab>=4.2
 celery>=5.4
 redis>=5.0
+cryptography>=43

@@ -30,7 +30,7 @@ def diff(instance, data: dict, fields=None) -> dict:
     return out
 
 
-def log(*, company, action, user=None, target=None, target_type="", label="", changes=None) -> ActivityLog:
+def log(*, company, action, user=None, target=None, target_type="", label="", changes=None, target_id=None) -> ActivityLog:
     """Append one audit entry. `target` is any registered model instance (or pass target_type/label)."""
     ctx = get_request_context()
     if target is not None:
@@ -40,8 +40,6 @@ def log(*, company, action, user=None, target=None, target_type="", label="", ch
         spec = spec_for(target)
         target_type = target_type or (spec.key if spec else "")
         label = label or target_label(target, spec)
-    else:
-        target_id = None
     return ActivityLog.objects.create(
         company=company,
         actor_user_id=getattr(user, "pk", None),

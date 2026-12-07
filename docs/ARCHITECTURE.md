@@ -107,6 +107,15 @@ Dependency rule: `core` ← `accounts/rbac/tenants` ← `employees` ← domain a
   generator, so a link works once and dies when the password changes.
 * Throttle counters use Django's cache (LocMem in dev); point `CACHES` at Redis for multi-process production (Phase 6).
 
+## Platform administration (Phase 5)
+
+* **Dependency order:** `core` <- `accounts/tenants/rbac` <- `subscriptions` <- domain apps <- `support` <- `platform_admin`. Domain apps import `subscriptions.entitlements`
+  (limits) but never `platform_admin`. The tenant gate (`IsActiveCompanyMember`) lazily asks `entitlements.is_read_only` and loads the subscription in the same query as the membership.
+* **Two realms:** `/api/v1/c/…` uses tenant RBAC; `/api/v1/platform/…` uses `PlatformSessionAuthentication` + `HasPlatformPermission`. Platform sign-in is password then TOTP, `login()` only after
+  the second factor; idle (30 min) and absolute (8 h) timeouts and the IP allowlist are checked per request. A test fails if a platform route has no declared permission.
+* **Company data is behind grants.** Platform views of companies are metadata. The only data routes (`company-data/…`) call `require_active_grant`, and `record_access` writes both audit logs.
+* **Background:** the hourly `expire_subscriptions` Beat job persists expiry; read-only enforcement is computed on the request, so it never depends on the job.
+
 ## Employee onboarding
 
 * **Email invitation:** random 256-bit token, only its SHA-256 stored, 7-day expiry, single use, resend (invalidates the old
@@ -124,4 +133,4 @@ React Router + TanStack Query + react-hook-form/zod + Tailwind. `useCan()` hides
 ## Deliberately deferred (see DEVELOPMENT_ROADMAP.md)
 
 Rate limiting / lockout, email verification, self-service password reset for email users, session listing & idle timeouts,
-MFA, RLS, audit log, subscriptions, Celery.
+RLS (MFA for platform staff, audit log, subscriptions and Celery are done).

@@ -9,7 +9,7 @@ Status of `PROJECT_SPEC.md` §26. Each phase ends with green tests, updated docs
 | 2 Core complaints | **Done** (backend + frontend in the new design, unified Phase 1 pages, unit tests) |
 | 3 8D reporting | **Done** — backend, frontend, PDF export (173 backend + 39 frontend tests). See `PHASE_3_PLAN.md` |
 | 4 Advanced (custom fields [8D reports done early, see Phase 3], Celery reminders, notifications, audit UI, share links) | **Done** — backend (4.1-4.4) and frontend (4.5); 212 backend + 62 frontend tests. See `PHASE_4_PLAN.md` |
-| 5 Platform administration | Not started |
+| 5 Platform administration | **Backend done** (subscriptions, platform realm + MFA, company management, support access grants, support portal; 271 backend tests). Frontend not started. See `PHASE_5_PLAN.md` |
 | 6 Production readiness | Not started |
 | Final polish pass | Planned for after the main features: Playwright E2E suite in CI, JS bundle code-splitting (single chunk > 500 kB), dark mode |
 
@@ -33,9 +33,9 @@ Status of `PROJECT_SPEC.md` §26. Each phase ends with green tests, updated docs
 | Email verification before inviting / external sharing | §3.3 | Phase 4 (needed for share links) |
 | Self-service password reset for email users | §4 | Phase 4 with notifications/email templates |
 | Session list/revoke UI, idle & absolute timeouts | §4 | Phase 6 |
-| MFA (mandatory for platform staff) | §4 | Phase 5 |
+| MFA (mandatory for platform staff) | §4 | Done in Phase 5 (company users: optional, still open) |
 | Row-Level Security | §3.2 | Phase 6 (indexes already `company_id`-first) |
-| Subscription row on registration | §3.3 | Phase 5 (`Company.trial_ends_at` already set) |
+| Subscription row on registration | §3.3 | Done in Phase 5 |
 | Complaint/8D statuses seeded per company | §3.3 | Phase 2 / 3 |
 | Uniform error envelope `{code,message,fields,request_id}` | §23 | Phase 2 (touches every client call) |
 | Frontend unit/E2E tests (Vitest, Playwright) | §24 | Phase 2 |
@@ -80,3 +80,14 @@ Playwright E2E, bundle code-splitting and dark mode are deliberately deferred to
 New permission `eight_d_reports.reopen` (migration `rbac/0002` grants it to existing Company Admin / Quality Manager roles).
 New settings: `EIGHT_D_BLOCKS_COMPLAINT_CLOSURE`, `TASKS_BLOCK_COMPLAINT_CLOSURE` (default false = warn only).
 Phase 3 frontend: `features/eight-d` (list, editor with D0-D8, workflow/approval, snapshots) and `features/tasks`; complaint detail gained 8D and Tasks tabs. Still open in Phase 3: PDF export (3.4).
+
+## Phase 5 backend — delivered
+
+Plan, decisions and out-of-scope list in `PHASE_5_PLAN.md`; endpoints in `API_DESIGN.md`. New apps: `subscriptions`, `platform_admin`, `support`.
+**Bootstrap:** there is no public way to create platform staff: `python manage.py create_platform_staff you@example.com --role superadmin`
+(prompts for a password, or `PLATFORM_STAFF_PASSWORD`); MFA is enrolled at first sign-in.
+**Behaviour changes for tenants:** every company has a subscription; attachment size and storage, custom-field count and share-link count now come from the plan
+(the old `ATTACHMENT_MAX_BYTES` / `ATTACHMENT_COMPANY_QUOTA_BYTES` settings are only the seeded defaults and the fallback); an expired subscription turns the workspace read-only after the
+grace period; new tenant permission `support_access.manage` (Company Admin). New settings: `SUBSCRIPTION_GRACE_DAYS`, `PLATFORM_IP_ALLOWLIST`, `PLATFORM_MFA_KEY`, `PLATFORM_SESSION_IDLE_MINUTES`,
+`PLATFORM_SESSION_ABSOLUTE_HOURS`, `PLATFORM_LOGIN_MAX_FAILURES`, `PLATFORM_LOGIN_LOCK_MINUTES`, `PLATFORM_GRANT_MAX_HOURS`, `THROTTLE_PLATFORM_AUTH`. New dependency: `cryptography`.
+Still open: the Phase 5 frontend (platform-admin shell, support screens, subscription banners).

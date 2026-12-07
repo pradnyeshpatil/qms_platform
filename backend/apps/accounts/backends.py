@@ -10,6 +10,8 @@ class EmailBackend(ModelBackend):
             return None
         User = get_user_model()
         user = User.objects.filter(email__iexact=email.strip()).first()
+        if user is not None and hasattr(user, "platform_staff"):
+            user = None  # platform staff have their own sign-in route (apps.platform_admin); never the tenant one
         if user is None:
             User().set_password(password)  # equalise timing
             return None

@@ -2,6 +2,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.subscriptions import entitlements
 
 from .models import MAX_ACTIVE_PER_SCOPE, CustomFieldDefinition as D, CustomFieldDefinitionVersion
 from .validators import clean_value, is_blank, validate_definition
@@ -31,6 +32,10 @@ def _used(defn: D) -> bool:
 @transaction.atomic
 def create_definition(*, company, user, data) -> D:
     data = dict(data)
+    entitlements.require_feature(company, "custom_fields", "Custom fields")
+    if data.get("is_active", True):
+        entitlements.check_count_limit(company, "max_custom_fields",
+                                       D.objects.for_company(company).filter(is_active=True).count(), label="custom fields")
     scope = {"entity_type": data["entity_type"], "section": data.get("section", "")}
     if D.objects.for_company(company).filter(**scope, key=data["key"]).exists():
         raise ValidationError({"key": "A field with this key already exists here."})
