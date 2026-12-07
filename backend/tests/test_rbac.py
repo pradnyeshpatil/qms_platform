@@ -231,6 +231,8 @@ def _iter_callbacks(patterns, prefix=""):
 
 
 def test_every_endpoint_declares_authorization():
+    from apps.platform_admin import catalog as platform_catalog
+    from apps.platform_admin.authn import ANY_STAFF, HasPlatformPermission
     from apps.rbac.permissions import HasCompanyPermission
 
     checked = 0
@@ -252,6 +254,19 @@ def test_every_endpoint_declares_authorization():
             if actions and mapping is not None:
                 missing = set(actions.values()) - set(mapping)
                 assert not missing, f"{cls.__name__} routes {missing} without a permission"
+        elif route.startswith("api/v1/platform/") and getattr(cls, "authentication_classes", None) and \
+                HasPlatformPermission in getattr(cls, "permission_classes", []):
+            # platform realm: same rule, own catalog. Exactly one declaration, every permission real, every action mapped.
+            mapping, single = getattr(cls, "platform_permission_map", None), getattr(cls, "platform_permission", None)
+            assert (mapping is None) != (single is None), f"{cls.__name__} must declare exactly one platform permission declaration"
+            for perm in (list(mapping.values()) if mapping else [single]):
+                assert perm == ANY_STAFF or perm in platform_catalog.PERMISSIONS, f"{cls.__name__}: unknown platform permission {perm!r}"
+            actions = getattr(cb, "actions", None)
+            if actions and mapping is not None:
+                missing = set(actions.values()) - set(mapping)
+                assert not missing, f"{cls.__name__} routes {missing} without a platform permission"
         else:
             assert getattr(cls, "authz_exempt", None), f"{route} ({cls.__name__}) is neither RBAC-protected nor marked authz_exempt"
+        if route.startswith("api/v1/platform/") and not getattr(cls, "authz_exempt", None):
+            assert HasPlatformPermission in cls.permission_classes, f"{route} ({cls.__name__}) is a platform route without HasPlatformPermission"
     assert checked > 20  # guard against the walk silently finding nothing

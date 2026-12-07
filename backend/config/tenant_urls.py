@@ -16,6 +16,9 @@ from apps.employees.views import EmployeeViewSet
 from apps.notifications.views import NotificationViewSet, PreferencesView, ReminderRuleViewSet
 from apps.rbac.views import PermissionCatalogView, RoleViewSet
 from apps.sharing.views import ShareLinkViewSet
+from apps.platform_admin.tenant_views import SupportAccessViewSet
+from apps.subscriptions.views import MySubscriptionView
+from apps.support.views import TicketViewSet
 from apps.tasks.views import TaskViewSet
 from apps.tenants.org import DepartmentViewSet, PlantViewSet
 
@@ -41,10 +44,13 @@ router.register("share-links", ShareLinkViewSet, basename="share-link")
 router.register("notifications", NotificationViewSet, basename="notification")
 router.register("reminder-rules", ReminderRuleViewSet, basename="reminder-rule")
 router.register("employees", EmployeeViewSet, basename="employee")
+router.register("support/tickets", TicketViewSet, basename="support-ticket")
+router.register("support-access", SupportAccessViewSet, basename="support-access")
 
 urlpatterns = [
     path("permissions/", PermissionCatalogView.as_view(), name="permission-catalog"),
     path("notification-preferences/", PreferencesView.as_view(), name="notification-preferences"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("subscription/", MySubscriptionView.as_view(), name="subscription"),
     path("", include(router.urls)),
 ]

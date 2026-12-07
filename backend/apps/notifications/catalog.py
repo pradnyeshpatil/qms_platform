@@ -12,6 +12,8 @@ TYPES: dict[str, str] = {
     "mentioned": "Someone mentions me in a comment",
     "share_viewed": "A customer opens a link I shared",
     "reminder": "Deadline reminders (due soon / overdue)",
+    "support_reply": "Support replies to a ticket I opened",
+    "support_access": "Platform support asks for, or uses, access to our data",
 }
 
 # rule key -> (target kind, "due_soon" | "overdue", default days, label)
@@ -26,4 +28,5 @@ REMINDER_RULES: dict[str, dict] = {
 
 # Where a notification's link points in the SPA (relative to /{company_slug}/).
 LINK_PATHS = {"complaint": "complaints/{id}", "eight_d_report": "eight-d/{id}", "eight_d_section": "eight-d",
-              "task": "tasks"}
+              "task": "tasks",
+              "support_ticket": "support/{id}", "support_access": "settings/support-access"}

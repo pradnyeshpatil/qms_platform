@@ -373,6 +373,15 @@ Initial pricing hypothesis: **$15 per company per month**; unlimited internal us
 - Default plan values (seeded, editable): 5 GB storage per company, 25 MB max file size. [OPEN: confirm storage quota; this is the main cost risk at a flat $15, because storage and egress are the only costs that scale with a "unlimited users" promise.]
 - Payment gateway (Stripe) is Phase 5+; keep a `billing_provider`/`external_customer_id` nullable fields ready. Sales tax/VAT handling is deferred.
 
+### Deferred billing work [DECISION]
+Everything is free at first; the payment gateway and plan restrictions come later, possibly after the first few clients. Phase 5 already supports this: plan price, `limits` and `features` are editable data, a subscription can carry per-company `overrides`, a missing limit means unlimited, and a gateway only has to update plan/status on the `Subscription` row (via `billing_provider` / `external_customer_id`). To add later:
+1. `max_users`: enforced when inviting or activating a member.
+2. `max_complaints` / `max_8d_reports`: proposed as monthly caps on new records (OPEN: monthly vs lifetime total). Unlimited by default.
+3. Further feature flags (exports, PDF, reminders, etc.) via `has_feature` checks.
+4. Payment gateway (Stripe): provider interface, checkout and webhook endpoints, invoicing, tax/VAT.
+5. Plan editing screens in the platform-admin frontend (API already exists).
+6. Tighten the free plan's limits once pricing is decided.
+
 ---
 
 ## 19. UI / UX [SPEC]

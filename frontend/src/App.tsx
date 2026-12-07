@@ -22,6 +22,15 @@ import { EmployeesPage } from '@/features/employees/EmployeesPage'
 import { OrganizationPage } from '@/features/org/OrganizationPage'
 import { RolesPage } from '@/features/roles/RolesPage'
 import { AppLayout } from '@/layout/AppLayout'
+import { PlatformLoginPage } from '@/features/platform/PlatformLogin'
+import { PlatformLayout, RequireStaff } from '@/features/platform/PlatformLayout'
+import { CompaniesPage, CompanyDetailPage, SubscriptionsPage } from '@/features/platform/CompaniesPages'
+import { PlansPage } from '@/features/platform/PlansPage'
+import { AnalyticsPage, PlatformAuditPage, StaffPage } from '@/features/platform/OverviewPages'
+import { PlatformTicketPage, SupportInboxPage } from '@/features/platform/SupportPages'
+import { CompanyDataPage, GrantsPage } from '@/features/platform/GrantsPages'
+import { SupportPage, SupportTicketPage } from '@/features/support/SupportPages'
+import { SubscriptionPage, SupportAccessPage } from '@/features/support/AccessAndPlanPages'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
 
@@ -39,6 +48,23 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/s/:token" element={<PublicSharePage />} />
+          <Route path="/platform/login" element={<PlatformLoginPage />} />
+          <Route path="/platform" element={<RequireStaff />}>
+            <Route element={<PlatformLayout />}>
+              <Route index element={<Navigate to="analytics" replace />} />
+              <Route path="analytics" element={<AnalyticsPage />} />
+              <Route path="companies" element={<CompaniesPage />} />
+              <Route path="companies/:id" element={<CompanyDetailPage />} />
+              <Route path="subscriptions" element={<SubscriptionsPage />} />
+              <Route path="plans" element={<PlansPage />} />
+              <Route path="support" element={<SupportInboxPage />} />
+              <Route path="support/:id" element={<PlatformTicketPage />} />
+              <Route path="grants" element={<GrantsPage />} />
+              <Route path="company-data/:companyId" element={<CompanyDataPage />} />
+              <Route path="staff" element={<StaffPage />} />
+              <Route path="audit" element={<PlatformAuditPage />} />
+            </Route>
+          </Route>
           <Route element={<RequireAuth />}>
             <Route path="/change-password" element={<ChangePasswordPage />} />
             <Route path="/:slug" element={<AppLayout />}>
@@ -58,6 +84,10 @@ export default function App() {
               <Route path="settings/reminders" element={<ReminderRulesPage />} />
               <Route path="settings/custom-fields" element={<CustomFieldsPage />} />
               <Route path="audit" element={<AuditLogPage />} />
+              <Route path="support" element={<SupportPage />} />
+              <Route path="support/:id" element={<SupportTicketPage />} />
+              <Route path="support-access" element={<SupportAccessPage />} />
+              <Route path="subscription" element={<SubscriptionPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

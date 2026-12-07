@@ -1,7 +1,7 @@
 from django.apps import apps
 from django.http import Http404
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 FORBIDDEN_CLIENT_KEYS = {"company", "company_id", "tenant", "tenant_id"}
 BLOCKED_COMPANY_STATUSES = {"suspended", "cancelled", "deleted_pending"}
@@ -19,7 +19,7 @@ class IsActiveCompanyMember(BasePermission):
             return False
         Membership = apps.get_model("tenants", "Membership")
         membership = (
-            Membership.objects.select_related("company", "role")
+            Membership.objects.select_related("company__subscription__plan", "role")
             .filter(user=request.user, company__slug=view.kwargs["company_slug"], status="active")
             .first()
         )
@@ -32,6 +32,13 @@ class IsActiveCompanyMember(BasePermission):
             raise PermissionDenied({"detail": "You must change your password first.", "code": "password_change_required"})
         if membership.company.status in BLOCKED_COMPANY_STATUSES:
             raise PermissionDenied({"detail": "This workspace is not active.", "code": "company_inactive"})
+
+        if request.method not in SAFE_METHODS and not getattr(view, "allow_when_read_only", False):
+            from apps.subscriptions import entitlements  # lazy: subscriptions sits above core in the dependency order
+            from apps.subscriptions.exceptions import SubscriptionReadOnly
+
+            if entitlements.is_read_only(membership.company):
+                raise SubscriptionReadOnly()
 
         supplied = FORBIDDEN_CLIENT_KEYS & (set(request.query_params) | _body_keys(request))
         if supplied:

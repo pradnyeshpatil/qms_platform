@@ -95,3 +95,9 @@ def _clear_throttle_cache():
     from django.core.cache import cache
 
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _mfa_required(settings):
+    """Platform tests exercise the strict path by default; a test that wants MFA off flips the setting itself."""
+    settings.PLATFORM_MFA_REQUIRED = True

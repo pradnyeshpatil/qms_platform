@@ -2,8 +2,8 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  BellRing, Building2, ChevronsUpDown, ClipboardList, FileText, ListTodo, KeyRound, LayoutDashboard, LogOut, Menu as MenuIcon, ScrollText,
-  ShieldCheck, SlidersHorizontal, UserCog, Users, X,
+  BellRing, Building2, CreditCard, LifeBuoy, ChevronsUpDown, ClipboardList, FileText, ListTodo, KeyRound, LayoutDashboard, LogOut, Menu as MenuIcon, ScrollText,
+  ShieldCheck, ShieldQuestion, SlidersHorizontal, UserCog, Users, X,
 } from 'lucide-react'
 import * as React from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { useCan, useMe } from '@/features/auth/auth'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { EmailVerifyBanner } from '@/features/share/EmailVerifyBanner'
+import { SubscriptionBanner } from '@/features/support/ReadOnlyBanner'
 
 export function useSlug() {
   return useParams().slug as string
@@ -109,7 +110,13 @@ export function AppLayout() {
         { to: 'settings/custom-fields', label: 'Custom fields', icon: SlidersHorizontal, show: can('custom_fields.manage') },
         { to: 'settings/reminders', label: 'Reminder rules', icon: BellRing, show: can('notifications.configure') },
         { to: 'audit', label: 'Audit log', icon: ScrollText, show: can('audit.view') },
+        { to: 'subscription', label: 'Plan and usage', icon: CreditCard, show: can('settings.manage') },
+        { to: 'support-access', label: 'Support access', icon: ShieldQuestion, show: can('support_access.manage') },
       ],
+    },
+    {
+      title: 'Help',
+      items: [{ to: 'support', label: 'Support', icon: LifeBuoy, show: can('support.create') }],
     },
   ].map((g) => ({ ...g, items: g.items.filter((i) => i.show) }))
 
@@ -181,6 +188,7 @@ export function AppLayout() {
       <main className="min-w-0 flex-1 px-4 pb-16 pt-20 sm:px-6 lg:px-10 lg:pt-10">
         <div className="mx-auto max-w-[1280px]">
           <EmailVerifyBanner />
+          <SubscriptionBanner />
           <PageTransition key={pathname}><Outlet /></PageTransition>
         </div>
       </main>

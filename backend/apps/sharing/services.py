@@ -17,6 +17,7 @@ from apps.comments.models import Comment
 from apps.core.context import get_request_context
 from apps.eight_d_reports.pdf import render_revision_pdf
 from apps.notifications.services import membership_of, notify
+from apps.subscriptions import entitlements
 
 from .exceptions import EmailNotVerified, LinkExpired, LinkLocked, LinkRevoked, PasswordRequired
 from .models import ShareAccessLog, ShareLink
@@ -47,6 +48,11 @@ def create_link(*, company, user, report, revision=None, expires_in_days=None, p
                 recipient_name="", recipient_email="", notify_on_view=True) -> tuple[ShareLink, str]:
     if not user.email_verified:
         raise EmailNotVerified()
+    entitlements.require_feature(company, "share_links", "Customer share links")
+    entitlements.check_count_limit(
+        company, "max_share_links",
+        ShareLink.objects.filter(company=company, revoked_at__isnull=True, expires_at__gt=timezone.now()).count(),
+        label="active share links")
     if revision is None:
         revision = report.revisions.order_by("-revision", "-created_at").first()
         if revision is None:

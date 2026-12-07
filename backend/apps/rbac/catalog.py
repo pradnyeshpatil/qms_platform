@@ -43,6 +43,7 @@ PERMISSIONS: dict[str, str] = {
     "departments.manage": "Manage departments",
     "notifications.configure": "Configure notification rules",
     "support.create": "Open support tickets",
+    "support_access.manage": "Approve or revoke platform support access to company data",
 }
 
 # Record-level permissions can be limited to department / assigned records.

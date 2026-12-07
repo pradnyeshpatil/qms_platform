@@ -45,6 +45,9 @@ INSTALLED_APPS = [
     "apps.attachments",
     "apps.notifications",
     "apps.sharing",
+    "apps.subscriptions",
+    "apps.platform_admin",
+    "apps.support",
 ]
 
 MIDDLEWARE = [
@@ -130,6 +133,7 @@ REST_FRAMEWORK = {
         "public_share": env("THROTTLE_PUBLIC_SHARE", "60/min"),
         "public_unlock": env("THROTTLE_PUBLIC_UNLOCK", "10/min"),
         "account_email": env("THROTTLE_ACCOUNT_EMAIL", "5/hour"),
+        "platform_auth": env("THROTTLE_PLATFORM_AUTH", "20/min"),
     },
 }
 
@@ -203,6 +207,7 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TIMEZONE = "UTC"
 CELERY_BEAT_SCHEDULE = {
     "reminder-scan": {"task": "apps.notifications.tasks.scan_all_companies", "schedule": 3600.0},  # hourly
+    "expire-subscriptions": {"task": "apps.subscriptions.tasks.expire_subscriptions", "schedule": 3600.0},
 }
 REMINDER_HOUR_LOCAL = int(env("REMINDER_HOUR_LOCAL", "7"))  # no reminders before this hour in the company's time zone
 
@@ -214,3 +219,19 @@ SHARE_PASSWORD_LOCK_MINUTES = int(env("SHARE_PASSWORD_LOCK_MINUTES", "15"))
 SHARE_ACCESS_TOKEN_SECONDS = int(env("SHARE_ACCESS_TOKEN_SECONDS", str(30 * 60)))
 EMAIL_VERIFICATION_TTL_HOURS = int(env("EMAIL_VERIFICATION_TTL_HOURS", "72"))
 PASSWORD_RESET_TIMEOUT = int(env("PASSWORD_RESET_TIMEOUT", str(2 * 60 * 60)))  # seconds
+
+# Subscriptions (PROJECT_SPEC §18): after a trial / period ends the workspace gets this many days of normal use, then
+# turns read-only. Data is never deleted. Per-subscription override: Subscription.grace_days.
+SUBSCRIPTION_GRACE_DAYS = int(env("SUBSCRIPTION_GRACE_DAYS", "7"))
+
+# Platform administration (PROJECT_SPEC §16). Staff sign in on their own route with mandatory TOTP.
+PLATFORM_IP_ALLOWLIST = env_list("PLATFORM_IP_ALLOWLIST", "")  # IPs / CIDRs; empty = any. Per-staff lists are added on top.
+# Authenticator-app second step for platform staff. Off while the product is being built; set PLATFORM_MFA_REQUIRED=1 before
+# real customers use it. Accounts that already enrolled an authenticator keep being asked for their code either way.
+PLATFORM_MFA_REQUIRED = env("PLATFORM_MFA_REQUIRED", "0").lower() in ("1", "true", "yes")
+PLATFORM_MFA_KEY = env("PLATFORM_MFA_KEY", "")  # encrypts TOTP secrets at rest; falls back to DJANGO_SECRET_KEY
+PLATFORM_SESSION_IDLE_MINUTES = int(env("PLATFORM_SESSION_IDLE_MINUTES", "30"))
+PLATFORM_SESSION_ABSOLUTE_HOURS = int(env("PLATFORM_SESSION_ABSOLUTE_HOURS", "8"))
+PLATFORM_LOGIN_MAX_FAILURES = int(env("PLATFORM_LOGIN_MAX_FAILURES", "5"))
+PLATFORM_LOGIN_LOCK_MINUTES = int(env("PLATFORM_LOGIN_LOCK_MINUTES", "15"))
+PLATFORM_GRANT_MAX_HOURS = int(env("PLATFORM_GRANT_MAX_HOURS", "24"))  # longest support-access grant

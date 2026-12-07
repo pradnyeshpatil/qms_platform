@@ -66,6 +66,24 @@ erDiagram
 `Membership.role/department/plant` use `PROTECT`: reference data in use is deactivated, not deleted.
 Soft delete (`deleted_at`) on business records via `TenantModel`.
 
+## Phase 5 tables
+
+| Table | Notes |
+|---|---|
+| `subscriptions_plan` | `code` unique, price/currency/interval, `limits` and `features` JSON, `is_active` |
+| `subscriptions_subscription` | One per company (`OneToOne`); `status`, `trial_ends_at`, `current_period_end`, `ended_at`, `grace_days`, `overrides` JSON, `billing_provider`, `external_customer_id` |
+| `subscriptions_subscriptionevent` | History: created, plan_changed, status_changed, trial_extended, terms_updated, expired |
+| `platform_admin_platformstaff` | `OneToOne` to `User`, `role`, encrypted `totp_secret`, `mfa_enrolled_at`, `last_totp_step`, `allowed_ips` |
+| `platform_admin_platformauditlog` | Append-only (model, queryset and a PostgreSQL trigger, like `audit_activitylog`); `company` is a non-constrained FK |
+| `platform_admin_supportaccessgrant` | company, staff, reason, `duration_hours`, `approved_at/by`, `approval_kind` (customer / ticket / emergency), `expires_at`, `denied_at`, `revoked_at`, `emergency`, `reviewed_*`, `access_count`, `last_accessed_at`; status is derived |
+| `support_ticket` | `TenantModel`; `uniq_ticket_company_number`; assigned agent -> `PlatformStaff`; related record is a pointer (type + id), no FK |
+| `support_ticketmessage` | `visibility` public / internal; author is a company user **or** a staff member |
+| `support_ticketattachment` | Stored under `support/{company}/{ticket}/{random}`; never the client's file name |
+
+Migrations: `subscriptions.0002` seeds the `standard` plan and gives every existing company a subscription (trialing for `trial` companies, otherwise
+active with no end date); `rbac.0003` grants `support_access.manage` to Company Admin roles; `platform_admin.0003` installs the audit-log trigger.
+(`platform_admin` and `support` reference each other, so Django splits `platform_admin` into `0001` and `0002`.)
+
 ## Migrations
 
 `tenants.0002–0004` convert the original string `Membership.role` into a company-owned `Role` FK: rename old column →

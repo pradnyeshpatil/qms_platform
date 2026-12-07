@@ -1,6 +1,5 @@
 import hashlib
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -8,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
 from apps.rbac.authorization import can
+from apps.subscriptions import entitlements
 
 from .models import Attachment
 from .thumbnails import make_thumbnail
@@ -28,8 +28,8 @@ def _sha256(f) -> str:
 
 
 def upload_attachment(*, company, user, target, target_type, uploaded) -> Attachment:
-    name, content_type = validate_upload(uploaded, max_bytes=settings.ATTACHMENT_MAX_BYTES)
-    if company_usage_bytes(company) + uploaded.size > settings.ATTACHMENT_COMPANY_QUOTA_BYTES:
+    name, content_type = validate_upload(uploaded, max_bytes=entitlements.max_file_bytes(company))
+    if company_usage_bytes(company) + uploaded.size > entitlements.storage_limit_bytes(company):
         raise ValidationError({"file": "Your workspace's attachment storage quota has been reached."})
     attachment = Attachment(
         company=company, created_by=user, target_type=target_type, target_id=target.pk, original_name=name,

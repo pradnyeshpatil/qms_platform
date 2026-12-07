@@ -234,11 +234,22 @@ def test_accepts_images_office_and_text(client_a, cid):
     assert upload(client_a, cid, "v.csv", b"a,b\n1,2\n").status_code == 201
 
 
-def test_size_limit_and_company_quota(tenant_a, client_a, cid, settings):
-    settings.ATTACHMENT_MAX_BYTES = 100
+def _plan_limits(company, max_file_bytes, storage_bytes=None):
+    """Limits now come from the company's plan; override them on its subscription (what the platform admin does)."""
+    sub = company.subscription
+    limits = {"max_file_mb": max_file_bytes / 1024 ** 2}
+    if storage_bytes is not None:
+        limits["storage_gb"] = storage_bytes / 1024 ** 3
+    sub.overrides = {"limits": limits}
+    sub.save(update_fields=["overrides"])
+
+
+def test_size_limit_and_company_quota(tenant_a, client_a, cid):
+    company = tenant_a[0].company
+    _plan_limits(company, 100)
     assert upload(client_a, cid, "big.pdf", PDF + b"0" * 100).status_code == 400
-    settings.ATTACHMENT_MAX_BYTES = 10_000
-    settings.ATTACHMENT_COMPANY_QUOTA_BYTES = len(PDF) * 2 - 1
+    _plan_limits(company, 10_000, len(PDF) * 2 - 1)
+    company.refresh_from_db()
     assert upload(client_a, cid, "one.pdf").status_code == 201
     r = upload(client_a, cid, "two.pdf")
     assert r.status_code == 400 and "quota" in str(r.json())
