@@ -14,6 +14,7 @@ import { api, ApiError } from '@/lib/api'
 import type { Me } from '@/lib/types'
 import { AuthVisual } from './AuthVisual'
 import { ME_KEY, useMe } from './auth'
+import { SocialButtons, SocialErrorNotice } from './Social'
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
@@ -65,6 +66,8 @@ export function LoginPage() {
       <Segmented label="Sign-in method" value={mode} onChange={(k) => { setMode(k); m.reset() }} options={[{ value: 'email', label: 'Email' }, { value: 'username', label: 'Username' }]} />
       {mode === 'email' ? <EmailForm onSubmit={(v) => m.mutate(v)} /> : <UsernameForm onSubmit={(v) => m.mutate(v)} />}
       {m.error && <Notice>{m.error.message}</Notice>}
+      <SocialErrorNotice />
+      <SocialButtons intent="login" />
       {mode === 'email' && <p className="text-sm text-slate-500"><FooterLink to="/forgot-password">Forgot your password?</FooterLink></p>}
       <p className="text-sm text-slate-500">New here? <FooterLink to="/register">Register your company</FooterLink></p>
     </AuthShell>
@@ -141,6 +144,12 @@ export function RegisterPage() {
         {errorText(m.error) && <Notice>{errorText(m.error)}</Notice>}
         <Button type="submit" size="lg" className="w-full" loading={m.isPending}>Create company</Button>
       </form>
+      <SocialErrorNotice />
+      <SocialButtons
+        intent="register" dividerLabel="or create it with"
+        params={{ company_name: form.watch('company_name'), company_slug: form.watch('company_slug') }}
+        beforeStart={() => form.trigger(['company_name', 'company_slug'])}
+      />
       <p className="text-sm text-slate-500">Already registered? <FooterLink to="/login">Sign in</FooterLink></p>
     </AuthShell>
   )
@@ -244,6 +253,8 @@ export function AcceptInvitePage() {
           <Link to="/login" className={buttonClass('primary', 'lg', 'w-full')}>Sign in</Link>
         </div>
       )}
+      <SocialErrorNotice />
+      <SocialButtons intent="invite" params={{ token }} dividerLabel={`or use the Google account for ${inv.email}`} />
     </AuthShell>
   )
 }

@@ -172,13 +172,21 @@ def preview_invitation(token: str) -> dict:
 
 
 @transaction.atomic
-def accept_invitation(*, token: str, password: str | None, session_user) -> Membership:
+def accept_invitation(*, token: str, password: str | None, session_user, verified_social_email: str | None = None) -> Membership:
+    """`verified_social_email`: an identity provider has proved control of that address (social sign-in); it must be the
+    invited address, and then neither a password nor an existing session is needed."""
     inv = _get_pending_invitation(token)
     inv = Invitation.objects.select_for_update().get(pk=inv.pk)
     if not inv.is_pending:  # raced with another accept/revoke
         raise ValidationError({"detail": "This invitation is invalid or has expired."})
     membership, user = inv.membership, inv.membership.user
-    if user.has_usable_password():
+    if verified_social_email is not None:
+        if not user.email or verified_social_email.strip().lower() != user.email.lower():
+            raise ValidationError({"detail": f"Continue with the account that uses {user.email}."})
+        if user.email_verified_at is None:
+            user.email_verified_at = timezone.now()
+            user.save(update_fields=["email_verified_at"])
+    elif user.has_usable_password():
         # Existing account: they must prove who they are by being signed in as that user.
         if session_user is None or session_user.pk != user.pk:
             raise ValidationError({"detail": f"Sign in as {user.email} to accept this invitation."})
