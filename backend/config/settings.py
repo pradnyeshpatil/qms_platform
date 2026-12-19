@@ -5,6 +5,22 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_dotenv(path):
+    """Minimal .env loader (KEY=VALUE lines); real environment variables win."""
+    if not path.is_file():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        value = value.split(" #", 1)[0].strip().strip("\"'")  # drop trailing inline comment
+        os.environ.setdefault(key.strip(), value)
+
+
+_load_dotenv(BASE_DIR.parent / ".env")
+
+
 def env(name, default=None):
     return os.environ.get(name, default)
 
@@ -48,6 +64,7 @@ INSTALLED_APPS = [
     "apps.subscriptions",
     "apps.platform_admin",
     "apps.support",
+    "apps.social_auth",
 ]
 
 MIDDLEWARE = [
@@ -134,6 +151,7 @@ REST_FRAMEWORK = {
         "public_unlock": env("THROTTLE_PUBLIC_UNLOCK", "10/min"),
         "account_email": env("THROTTLE_ACCOUNT_EMAIL", "5/hour"),
         "platform_auth": env("THROTTLE_PLATFORM_AUTH", "20/min"),
+        "social_auth": env("THROTTLE_SOCIAL_AUTH", "30/min"),
     },
 }
 
@@ -235,3 +253,9 @@ PLATFORM_SESSION_ABSOLUTE_HOURS = int(env("PLATFORM_SESSION_ABSOLUTE_HOURS", "8"
 PLATFORM_LOGIN_MAX_FAILURES = int(env("PLATFORM_LOGIN_MAX_FAILURES", "5"))
 PLATFORM_LOGIN_LOCK_MINUTES = int(env("PLATFORM_LOGIN_LOCK_MINUTES", "15"))
 PLATFORM_GRANT_MAX_HOURS = int(env("PLATFORM_GRANT_MAX_HOURS", "24"))  # longest support-access grant
+
+# --- Social sign-in (Google). A provider is offered only when its credentials are set. ----------------------------
+# The redirect URI registered with each provider is  {SOCIAL_REDIRECT_BASE}/api/v1/auth/social/<provider>/callback/
+SOCIAL_REDIRECT_BASE = env("SOCIAL_REDIRECT_BASE", FRONTEND_URL)  # the browser-facing origin (the Vite proxy forwards /api in dev)
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", "")
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", "")

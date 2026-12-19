@@ -33,15 +33,17 @@ def seed_company_defaults(company: Company) -> dict:
 
 
 @transaction.atomic
-def register_company(*, company_name, slug, email, password, first_name="", last_name="") -> Membership:
-    """Company + seeded workspace + User + Membership(Company Admin) in one transaction."""
+def register_company(*, company_name, slug, email, password, first_name="", last_name="", email_verified=False) -> Membership:
+    """Company + seeded workspace + User + Membership(Company Admin) in one transaction.
+    `password=None` makes a password-less account (social sign-up); `email_verified` is true when a provider proved the address."""
     try:
         company = Company.objects.create(
             name=company_name, slug=slug, email=email,
             trial_ends_at=timezone.now() + timedelta(days=settings.TRIAL_DAYS),
         )
         seeded = seed_company_defaults(company)
-        user = User.objects.create_user(email=email, password=password, first_name=first_name, last_name=last_name)
+        user = User.objects.create_user(email=email, password=password, first_name=first_name, last_name=last_name,
+                                        email_verified_at=timezone.now() if email_verified else None)
         return Membership.objects.create(
             user=user, company=company, role=seeded["roles"][ADMIN_ROLE_KEY], plant=seeded["plant"]
         )
